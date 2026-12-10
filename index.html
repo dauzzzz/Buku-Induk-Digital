@@ -357,7 +357,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                             <div>
                                 <h4 class="font-extrabold text-sm text-indigo-950">Bagian C — Matriks Nilai Kelas I s.d. Kelas VI</h4>
-                                <p class="text-[11px] text-slate-500">Gunakan Filter Tampilan Kelas di samping untuk fokus mengisi nilai kelas tertentu atau melihat semua kelas. (Kelas I & II tanpa IPAS; Bahasa Inggris ditiadakan di Kelas I & II mulai T.P. 2025/2026, T.P. sebelumnya tetap ada)</p>
+                                <p class="text-[11px] text-slate-500">Gunakan Filter Tampilan Kelas di samping untuk fokus mengisi nilai kelas tertentu atau melihat semua kelas. Semua kolom mata pelajaran (termasuk IPAS & Bahasa Inggris) terbuka di semua kelas dan dapat dikosongkan jika tidak diajarkan.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <div class="flex items-center bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-2xs">
@@ -2444,17 +2444,15 @@
                 let cells = '';
                 KELAS_LIST.forEach((kRoman, kIdx) => {
                     const estYear = getEstimatedStartYearForStudentKelas(st, kRoman);
-                    const excluded = isMapelExcludedForKelas(m.nama, kRoman, estYear);
+                    const isOptional = isMapelExcludedForKelas(m.nama, kRoman, estYear);
                     ['1', '2'].forEach(sem => {
-                        if (excluded) {
-                            cells += `<td data-bi-col-kidx="${kIdx}" class="bi-matrix-col border p-1 text-center bg-slate-100 text-slate-400 font-bold" title="Tidak diajarkan di ${kRoman} (T.P. ${estYear}/${estYear + 1})">-</td>`;
-                        } else {
-                            const existing = findStudentGradeRecord(studentId, kRoman, sem, m.nama);
-                            const val = existing && existing.nilai !== '' && existing.nilai !== undefined ? existing.nilai : '';
-                            cells += `<td data-bi-col-kidx="${kIdx}" class="bi-matrix-col border p-1 text-center">
-                                <input type="number" min="0" max="100" data-mapel="${escapeHtml(m.nama)}" data-kidx="${kIdx}" data-kelas="${kRoman}" data-sem="${sem}" value="${val}" oninput="recalcBiMatrixTotals()" class="bi-grade-matrix-input w-14 text-center border border-slate-200 rounded-lg py-1 font-bold text-indigo-950 focus:outline-none focus:border-indigo-500">
-                            </td>`;
-                        }
+                        const existing = findStudentGradeRecord(studentId, kRoman, sem, m.nama);
+                        const val = existing && existing.nilai !== '' && existing.nilai !== undefined ? existing.nilai : '';
+                        const optionalStyle = isOptional ? 'bg-slate-50/70 placeholder-slate-400' : 'bg-white';
+                        const optionalHint = isOptional ? `title="Opsional di ${kRoman} (kosongkan jika tidak diajarkan)" placeholder="-"` : '';
+                        cells += `<td data-bi-col-kidx="${kIdx}" class="bi-matrix-col border p-1 text-center">
+                            <input type="number" min="0" max="100" data-mapel="${escapeHtml(m.nama)}" data-kidx="${kIdx}" data-kelas="${kRoman}" data-sem="${sem}" value="${val}" ${optionalHint} oninput="recalcBiMatrixTotals()" class="bi-grade-matrix-input w-14 text-center border border-slate-200 rounded-lg py-1 font-bold text-indigo-950 focus:outline-none focus:border-indigo-500 ${optionalStyle}">
+                        </td>`;
                     });
                 });
                 return `<tr class="hover:bg-slate-50"><td class="border p-2 font-semibold text-slate-800">${mIdx + 1}. ${escapeHtml(m.nama)}</td>${cells}</tr>`;
@@ -2660,9 +2658,7 @@
                         if (!st) return;
                         matchedStudents++;
 
-                        const stEstYear = getEstimatedStartYearForStudentKelas(st, kelasRow);
-                        const allowedMapels = getMapelListForKelas(kelasRow, stEstYear);
-                        allowedMapels.forEach(m => {
+                        mapelData.forEach(m => {
                             const cellVal = row[m.nama];
                             if (cellVal === '' || cellVal === undefined || cellVal === null) return;
                             const num = Number(cellVal);
@@ -2904,11 +2900,11 @@
                     const estYear = getEstimatedStartYearForStudentKelas(st, kRoman);
                     const excluded = isMapelExcludedForKelas(m.nama, kRoman, estYear);
                     ['1', '2'].forEach(sem => {
-                        if (excluded) {
-                            cols += `<td class="border border-slate-400 p-1 text-center bg-slate-50 text-slate-400">-</td>`;
+                        const found = findStudentGradeRecord(st.id, kRoman, sem, m.nama);
+                        if (found && found.nilai !== '' && found.nilai !== undefined) {
+                            cols += `<td class="border border-slate-400 p-1 text-center font-semibold">${escapeHtml(found.nilai)}</td>`;
                         } else {
-                            const found = findStudentGradeRecord(st.id, kRoman, sem, m.nama);
-                            cols += `<td class="border border-slate-400 p-1 text-center font-semibold">${found ? escapeHtml(found.nilai) : ''}</td>`;
+                            cols += `<td class="border border-slate-400 p-1 text-center ${excluded ? 'text-slate-400' : ''}">${excluded ? '-' : ''}</td>`;
                         }
                     });
                 });
