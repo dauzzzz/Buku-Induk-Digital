@@ -357,7 +357,7 @@
                         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
                             <div>
                                 <h4 class="font-extrabold text-sm text-indigo-950">Bagian C — Matriks Nilai Kelas I s.d. Kelas VI</h4>
-                                <p class="text-[11px] text-slate-500">Gunakan Filter Tampilan Kelas di samping untuk fokus mengisi nilai kelas tertentu atau melihat semua kelas. (Kelas I & II tanpa IPAS & Bahasa Inggris)</p>
+                                <p class="text-[11px] text-slate-500">Gunakan Filter Tampilan Kelas di samping untuk fokus mengisi nilai kelas tertentu atau melihat semua kelas. (Kelas I & II tanpa IPAS; Bahasa Inggris ditiadakan di Kelas I & II mulai T.P. 2025/2026, T.P. sebelumnya tetap ada)</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <div class="flex items-center bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-2xs">
@@ -401,7 +401,7 @@
                                     <option value="1">Semester 1 (Ganjil)</option>
                                     <option value="2" selected>Semester 2 (Genap)</option>
                                 </select>
-                                <select id="biSecCExcelRombel" title="Pilih Rombel Siswa yang Dimasukkan ke File" class="bg-white border border-emerald-300 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 text-xs cursor-pointer">
+                                <select id="biSecCExcelRombel" onchange="updateBiSecCExcelRuleHint()" title="Pilih Rombel Siswa yang Dimasukkan ke File" class="bg-white border border-emerald-300 rounded-xl px-2.5 py-1.5 font-bold text-slate-800 text-xs cursor-pointer">
                                     <option value="SAME" selected>Siswa: Sesuai Kelas Nilai</option>
                                     <option value="Kelas I">Siswa Rombel Kelas I</option>
                                     <option value="Kelas II">Siswa Rombel Kelas II</option>
@@ -2168,15 +2168,38 @@
             return String(a?.nama || '').localeCompare(String(b?.nama || ''));
         }
 
-        function isMapelExcludedForKelas(mapelName, kelasRoman) {
+        function parseTpStartYear(tpStr) {
+            const m = String(tpStr || schoolIdentity.activeTp || '2025/2026').match(/(\d{4})/);
+            return m ? parseInt(m[1], 10) : 2025;
+        }
+
+        function getEstimatedStartYearForStudentKelas(student, targetKelasRoman) {
+            const activeStart = parseTpStartYear(schoolIdentity.activeTp);
+            if (!student) return activeStart;
+            const targetIdx = KELAS_LIST.indexOf(normalizeKelasToRoman(targetKelasRoman));
+            const currentIdx = KELAS_LIST.indexOf(normalizeKelasToRoman(student.kelas));
+            if (targetIdx < 0 || currentIdx < 0) return activeStart;
+            return activeStart - (currentIdx - targetIdx);
+        }
+
+        function isMapelExcludedForKelas(mapelName, kelasRoman, tpStartYear = null) {
             const k = normalizeKelasToRoman(kelasRoman);
             if (k !== 'Kelas I' && k !== 'Kelas II') return false;
             const low = String(mapelName || '').toLowerCase();
-            return low.includes('ipas') || low.includes('ilmu pengetahuan alam') || low.includes('inggris');
+            // IPAS tidak diajarkan di Kelas I & II
+            if (low.includes('ipas') || low.includes('ilmu pengetahuan alam')) return true;
+            // Bahasa Inggris tidak ada di Kelas I & II mulai T.P. 2025/2026 sampai sekarang (T.P. sebelumnya masih ada)
+            if (low.includes('inggris')) {
+                const startYear = (tpStartYear !== null && !isNaN(Number(tpStartYear)))
+                    ? Number(tpStartYear)
+                    : parseTpStartYear(schoolIdentity.activeTp);
+                return startYear >= 2025;
+            }
+            return false;
         }
 
-        function getMapelListForKelas(kelasRoman) {
-            return mapelData.filter(m => !isMapelExcludedForKelas(m.nama, kelasRoman));
+        function getMapelListForKelas(kelasRoman, tpStartYear = null) {
+            return mapelData.filter(m => !isMapelExcludedForKelas(m.nama, kelasRoman, tpStartYear));
         }
 
         // ==========================================
@@ -2416,13 +2439,15 @@
         function renderBiEditorGradesMatrix(studentId) {
             const tbody = document.getElementById('biEditorGradesMatrixBody');
             if (!tbody) return;
+            const st = studentsData.find(s => String(s.id) === String(studentId));
             tbody.innerHTML = mapelData.map((m, mIdx) => {
                 let cells = '';
                 KELAS_LIST.forEach((kRoman, kIdx) => {
-                    const excluded = isMapelExcludedForKelas(m.nama, kRoman);
+                    const estYear = getEstimatedStartYearForStudentKelas(st, kRoman);
+                    const excluded = isMapelExcludedForKelas(m.nama, kRoman, estYear);
                     ['1', '2'].forEach(sem => {
                         if (excluded) {
-                            cells += `<td data-bi-col-kidx="${kIdx}" class="bi-matrix-col border p-1 text-center bg-slate-100 text-slate-400 font-bold" title="Tidak diajarkan di ${kRoman}">-</td>`;
+                            cells += `<td data-bi-col-kidx="${kIdx}" class="bi-matrix-col border p-1 text-center bg-slate-100 text-slate-400 font-bold" title="Tidak diajarkan di ${kRoman} (T.P. ${estYear}/${estYear + 1})">-</td>`;
                         } else {
                             const existing = findStudentGradeRecord(studentId, kRoman, sem, m.nama);
                             const val = existing && existing.nilai !== '' && existing.nilai !== undefined ? existing.nilai : '';
@@ -2509,15 +2534,37 @@
         // ==========================================
         // IMPOR & EKSPOR NILAI MASSAL BAGIAN C (PER KELAS & SEMESTER)
         // ==========================================
+        function getEstimatedStartYearForBiSecCExcel() {
+            const kelasNilai = document.getElementById('biSecCExcelKelas')?.value || 'Kelas V';
+            const rombelOpt = document.getElementById('biSecCExcelRombel')?.value || 'SAME';
+            const activeStart = parseTpStartYear(schoolIdentity.activeTp);
+            if (rombelOpt === 'SAME') return activeStart;
+            if (rombelOpt === 'ALL') {
+                const students = getStudentsForBiSecCExcel();
+                if (students.length === 0) return activeStart;
+                return Math.min(...students.map(s => getEstimatedStartYearForStudentKelas(s, kelasNilai)));
+            }
+            const targetIdx = KELAS_LIST.indexOf(normalizeKelasToRoman(kelasNilai));
+            const rombelIdx = KELAS_LIST.indexOf(normalizeKelasToRoman(rombelOpt));
+            if (targetIdx < 0 || rombelIdx < 0) return activeStart;
+            return activeStart - (rombelIdx - targetIdx);
+        }
+
         function updateBiSecCExcelRuleHint() {
             const kelas = document.getElementById('biSecCExcelKelas')?.value || 'Kelas V';
-            const mapels = getMapelListForKelas(kelas);
+            const estYear = getEstimatedStartYearForBiSecCExcel();
+            const estTp = `${estYear}/${estYear + 1}`;
+            const mapels = getMapelListForKelas(kelas, estYear);
             const hint = document.getElementById('biSecCMapelRuleHint');
             if (!hint) return;
             if (kelas === 'Kelas I' || kelas === 'Kelas II') {
-                hint.innerText = `Aturan ${kelas}: ${mapels.length} mapel aktif (tanpa IPAS & Bahasa Inggris), urutan sesuai daftar Bagian C.`;
+                if (estYear >= 2025) {
+                    hint.innerText = `Aturan ${kelas} (T.P. ${estTp}): ${mapels.length} mapel aktif (tanpa IPAS & Bahasa Inggris), urutan sesuai daftar Bagian C.`;
+                } else {
+                    hint.innerText = `Aturan ${kelas} (T.P. ${estTp} — sebelum 2025/2026): ${mapels.length} mapel aktif (tanpa IPAS, Bahasa Inggris tetap ada), urutan sesuai daftar Bagian C.`;
+                }
             } else {
-                hint.innerText = `Aturan ${kelas}: ${mapels.length} mapel aktif lengkap sesuai urutan Bagian C.`;
+                hint.innerText = `Aturan ${kelas} (T.P. ${estTp}): ${mapels.length} mapel aktif lengkap sesuai urutan Bagian C.`;
             }
         }
 
@@ -2535,8 +2582,9 @@
             if (typeof XLSX === 'undefined') { showNotification('Library Excel belum siap.', 'error'); return; }
             const kelasNilai = document.getElementById('biSecCExcelKelas')?.value || 'Kelas V';
             const sem = document.getElementById('biSecCExcelSemester')?.value || '2';
+            const estYear = getEstimatedStartYearForBiSecCExcel();
             const students = getStudentsForBiSecCExcel();
-            const activeMapels = getMapelListForKelas(kelasNilai);
+            const activeMapels = getMapelListForKelas(kelasNilai, estYear);
 
             const headers = ['No', 'NIS', 'NISN', 'Nama Siswa', 'Kelas Nilai', 'Semester', ...activeMapels.map(m => m.nama)];
             const rows = students.length > 0
@@ -2555,8 +2603,9 @@
             if (typeof XLSX === 'undefined') { showNotification('Library Excel belum siap.', 'error'); return; }
             const kelasNilai = document.getElementById('biSecCExcelKelas')?.value || 'Kelas V';
             const sem = document.getElementById('biSecCExcelSemester')?.value || '2';
+            const estYear = getEstimatedStartYearForBiSecCExcel();
             const students = getStudentsForBiSecCExcel();
-            const activeMapels = getMapelListForKelas(kelasNilai);
+            const activeMapels = getMapelListForKelas(kelasNilai, estYear);
 
             const headers = ['No', 'NIS', 'NISN', 'Nama Siswa', 'Kelas Nilai', 'Semester', ...activeMapels.map(m => m.nama), 'Jumlah', 'Rata-rata'];
             const rows = students.map((s, idx) => {
@@ -2611,7 +2660,8 @@
                         if (!st) return;
                         matchedStudents++;
 
-                        const allowedMapels = getMapelListForKelas(kelasRow);
+                        const stEstYear = getEstimatedStartYearForStudentKelas(st, kelasRow);
+                        const allowedMapels = getMapelListForKelas(kelasRow, stEstYear);
                         allowedMapels.forEach(m => {
                             const cellVal = row[m.nama];
                             if (cellVal === '' || cellVal === undefined || cellVal === null) return;
@@ -2851,7 +2901,8 @@
             const nilaiRows = mapelData.map((m, idx) => {
                 let cols = '';
                 KELAS_LIST.forEach(kRoman => {
-                    const excluded = isMapelExcludedForKelas(m.nama, kRoman);
+                    const estYear = getEstimatedStartYearForStudentKelas(st, kRoman);
+                    const excluded = isMapelExcludedForKelas(m.nama, kRoman, estYear);
                     ['1', '2'].forEach(sem => {
                         if (excluded) {
                             cols += `<td class="border border-slate-400 p-1 text-center bg-slate-50 text-slate-400">-</td>`;
@@ -4204,7 +4255,8 @@
             const st = studentsData.find(s => String(s.id) === String(stId));
             const kelas = document.getElementById('scanTargetKelasSelect')?.value || 'Kelas I';
             const sem = document.getElementById('scanTargetSemesterSelect')?.value || '1';
-            const activeMapels = getMapelListForKelas(kelas);
+            const estYear = getEstimatedStartYearForStudentKelas(st, kelas);
+            const activeMapels = getMapelListForKelas(kelas, estYear);
             const foundCount = Object.keys(lastScannedGradesMap).length;
 
             setElText('aiScanResultText', `Sumber: ${sourceLabel} • Terbaca: ${foundCount} nilai baru • Target Simpan: ${st?.nama || '-'} (${kelas} - Semester ${sem}).`);
