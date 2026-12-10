@@ -11,15 +11,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Buku Induk">
-    <link id="pwaFavicon" rel="icon" type="image/png" href="">
-    <link id="pwaAppleIcon" rel="apple-touch-icon" href="">
-    <link id="pwaManifestLink" rel="manifest" href="">
     <script>
-        // Inisialisasi awal Manifest PWA, Ikon PNG (192x192 & 512x512), dan tangkap event beforeinstallprompt sejak dini agar Chrome Android mengenali aplikasi bisa diinstal
+        // Inisialisasi awal Manifest PWA (tanpa href="" kosong & tanpa blob: URL agar lolos validasi instalasi Chrome Android)
         (function initPwaEarly() {
             window.__deferredPwaPrompt = null;
 
-            function createPwaIconPng(size) {
+            function createPwaIconPng(size, isMaskable) {
                 try {
                     const c = document.createElement('canvas');
                     c.width = size;
@@ -30,28 +27,33 @@
                     const grad = ctx.createLinearGradient(0, 0, size, size);
                     grad.addColorStop(0, '#312e81');
                     grad.addColorStop(1, '#1d4ed8');
-                    const r = size * 0.22;
                     ctx.fillStyle = grad;
-                    ctx.beginPath();
-                    ctx.moveTo(r, 0);
-                    ctx.lineTo(size - r, 0);
-                    ctx.quadraticCurveTo(size, 0, size, r);
-                    ctx.lineTo(size, size - r);
-                    ctx.quadraticCurveTo(size, size, size - r, size);
-                    ctx.lineTo(r, size);
-                    ctx.quadraticCurveTo(0, size, 0, size - r);
-                    ctx.lineTo(0, r);
-                    ctx.quadraticCurveTo(0, 0, r, 0);
-                    ctx.closePath();
-                    ctx.fill();
+                    if (isMaskable) {
+                        // Ikon maskable wajib penuh tanpa sudut transparan
+                        ctx.fillRect(0, 0, size, size);
+                    } else {
+                        const r = size * 0.22;
+                        ctx.beginPath();
+                        ctx.moveTo(r, 0);
+                        ctx.lineTo(size - r, 0);
+                        ctx.quadraticCurveTo(size, 0, size, r);
+                        ctx.lineTo(size, size - r);
+                        ctx.quadraticCurveTo(size, size, size - r, size);
+                        ctx.lineTo(r, size);
+                        ctx.quadraticCurveTo(0, size, 0, size - r);
+                        ctx.lineTo(0, r);
+                        ctx.quadraticCurveTo(0, 0, r, 0);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
 
-                    // Aksen pita emas bawah
+                    // Aksen pita emas bawah (dalam safe zone maskable)
                     ctx.fillStyle = '#facc15';
-                    ctx.fillRect(size * 0.18, size * 0.76, size * 0.64, size * 0.06);
+                    ctx.fillRect(size * 0.22, size * 0.72, size * 0.56, size * 0.055);
 
                     // Teks inisial BI tajam
                     ctx.fillStyle = '#ffffff';
-                    ctx.font = '800 ' + Math.round(size * 0.44) + 'px Inter, system-ui, sans-serif';
+                    ctx.font = '800 ' + Math.round(size * (isMaskable ? 0.36 : 0.42)) + 'px Inter, system-ui, sans-serif';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('BI', size / 2, size * 0.46);
@@ -62,17 +64,29 @@
             }
 
             try {
-                const icon192 = createPwaIconPng(192);
-                const icon512 = createPwaIconPng(512);
-                const fav = document.getElementById('pwaFavicon');
-                const appleIcon = document.getElementById('pwaAppleIcon');
-                if (fav && icon192) fav.href = icon192;
-                if (appleIcon && icon192) appleIcon.href = icon192;
+                const icon192 = createPwaIconPng(192, false);
+                const icon512 = createPwaIconPng(512, false);
+                const icon512Maskable = createPwaIconPng(512, true);
 
-                const baseUrl = window.location.origin && window.location.origin !== 'null'
+                if (icon192) {
+                    const fav = document.createElement('link');
+                    fav.rel = 'icon';
+                    fav.type = 'image/png';
+                    fav.sizes = '192x192';
+                    fav.href = icon192;
+                    document.head.appendChild(fav);
+
+                    const appleIcon = document.createElement('link');
+                    appleIcon.rel = 'apple-touch-icon';
+                    appleIcon.href = icon192;
+                    document.head.appendChild(appleIcon);
+                }
+
+                const isHttp = window.location.protocol === 'https:' || window.location.protocol === 'http:';
+                const baseUrl = isHttp
                     ? (window.location.origin + window.location.pathname)
                     : './';
-                const scopeUrl = window.location.origin && window.location.origin !== 'null'
+                const scopeUrl = isHttp
                     ? (window.location.origin + '/')
                     : './';
 
@@ -84,20 +98,23 @@
                     start_url: baseUrl,
                     scope: scopeUrl,
                     display: 'standalone',
-                    display_override: ['standalone', 'minimal-ui'],
                     orientation: 'any',
                     background_color: '#0f172a',
                     theme_color: '#312e81',
+                    prefer_related_applications: false,
                     icons: [
                         { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
-                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+                        { src: icon512Maskable, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
                     ]
                 };
 
-                const manifestLink = document.getElementById('pwaManifestLink');
-                if (manifestLink && icon192 && icon512) {
-                    const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-                    manifestLink.href = URL.createObjectURL(blob);
+                if (icon192 && icon512 && icon512Maskable) {
+                    const manifestLink = document.createElement('link');
+                    manifestLink.id = 'pwaManifestLink';
+                    manifestLink.rel = 'manifest';
+                    manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+                    document.head.appendChild(manifestLink);
                 }
             } catch (err) {
                 console.warn('PWA manifest init warning:', err);
