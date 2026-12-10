@@ -2605,6 +2605,20 @@
         // ==========================================
         // DATA PESERTA DIDIK, GURU, MAPEL & MUTASI
         // ==========================================
+        function compareStudentsByNis(a, b) {
+            const nisA = String(a?.nis ?? '').trim();
+            const nisB = String(b?.nis ?? '').trim();
+            const emptyA = !nisA || nisA === '-';
+            const emptyB = !nisB || nisB === '-';
+            if (emptyA && !emptyB) return 1;
+            if (!emptyA && emptyB) return -1;
+            if (!emptyA && !emptyB) {
+                const cmp = nisA.localeCompare(nisB, 'id', { numeric: true, sensitivity: 'base' });
+                if (cmp !== 0) return cmp;
+            }
+            return String(a?.nama ?? '').localeCompare(String(b?.nama ?? ''), 'id', { sensitivity: 'base' });
+        }
+
         function renderFullStudentsTable() {
             const tbody = document.getElementById('fullStudentsTableBody');
             if (!tbody) return;
@@ -2617,9 +2631,9 @@
                 const matchK = fKelas === 'ALL' || normalizeKelasToRoman(s.kelas) === fKelas;
                 const matchS = fStatus === 'ALL' || (s.status || 'Aktif') === fStatus;
                 return matchQ && matchK && matchS;
-            });
+            }).sort(compareStudentsByNis);
 
-            setElText('siswaCountLabel', `Menampilkan ${filtered.length} dari ${studentsData.length} peserta didik`);
+            setElText('siswaCountLabel', `Menampilkan ${filtered.length} dari ${studentsData.length} peserta didik (Urut NIS)`);
             tbody.innerHTML = filtered.map((s, i) => `
                 <tr class="hover:bg-slate-50">
                     <td class="p-3">${i + 1}</td>
