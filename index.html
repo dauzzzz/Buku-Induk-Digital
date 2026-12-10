@@ -64,9 +64,6 @@
             <button type="button" data-tab="buku-induk" onclick="switchTab('buku-induk')" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition cursor-pointer">
                 <i class="fa-solid fa-book-open w-4 text-center text-indigo-400"></i><span>Buku Induk Peserta Didik</span>
             </button>
-            <button type="button" data-tab="pratinjau" onclick="openMenuPratinjau()" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition cursor-pointer">
-                <i class="fa-solid fa-file-invoice w-4 text-center text-emerald-400"></i><span>Menu Pratinjau Dokumen</span>
-            </button>
             <button type="button" data-tab="data-siswa" onclick="switchTab('data-siswa')" class="nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition cursor-pointer">
                 <i class="fa-solid fa-users w-4 text-center text-emerald-400"></i><span>Data Peserta Didik</span>
             </button>
@@ -799,7 +796,7 @@
     <nav class="no-print md:hidden fixed bottom-0 inset-x-0 bg-slate-950 text-slate-400 border-t border-slate-800 z-40 flex items-center justify-around py-2 text-[10px]">
         <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="mobile-nav-item flex flex-col items-center space-y-0.5 text-indigo-400 font-bold cursor-pointer"><i class="fa-solid fa-house text-sm"></i><span>Home</span></button>
         <button type="button" data-tab="buku-induk" onclick="switchTab('buku-induk')" class="mobile-nav-item flex flex-col items-center space-y-0.5 cursor-pointer"><i class="fa-solid fa-book-open text-sm"></i><span>Induk</span></button>
-        <button type="button" data-tab="pratinjau" onclick="openMenuPratinjau()" class="mobile-nav-item flex flex-col items-center space-y-0.5 cursor-pointer"><i class="fa-solid fa-print text-sm"></i><span>Cetak</span></button>
+        <button type="button" data-tab="nilai-rapor" onclick="switchTab('nilai-rapor')" class="mobile-nav-item flex flex-col items-center space-y-0.5 cursor-pointer"><i class="fa-solid fa-graduation-cap text-sm text-purple-400"></i><span>Nilai</span></button>
         <button type="button" data-tab="import-ekspor" onclick="switchTab('import-ekspor')" class="mobile-nav-item flex flex-col items-center space-y-0.5 cursor-pointer"><i class="fa-solid fa-camera text-sm text-emerald-400"></i><span>Scan/Excel</span></button>
     </nav>
 
@@ -1854,10 +1851,15 @@
             document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
             document.getElementById('tab-buku-induk')?.classList.remove('hidden');
             document.querySelectorAll('.nav-item').forEach(btn => {
-                const isAct = btn.getAttribute('data-tab') === 'pratinjau';
+                const isAct = btn.getAttribute('data-tab') === 'buku-induk';
                 btn.className = isAct
                     ? 'nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl bg-indigo-600 text-white transition cursor-pointer'
                     : 'nav-item w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800 transition cursor-pointer';
+            });
+            document.querySelectorAll('.mobile-nav-item').forEach(btn => {
+                const isAct = btn.getAttribute('data-tab') === 'buku-induk';
+                btn.classList.toggle('text-indigo-400', isAct);
+                btn.classList.toggle('font-bold', isAct);
             });
             showBukuIndukSubView('preview');
         }
