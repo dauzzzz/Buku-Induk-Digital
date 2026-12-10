@@ -1994,7 +1994,7 @@
                 const matchK = fKelas === 'ALL' || normalizeKelasToRoman(s.kelas) === fKelas;
                 const matchS = fStatus === 'ALL' || (s.status || 'Aktif') === fStatus;
                 return matchQ && matchK && matchS;
-            });
+            }).sort(compareStudentsByNis);
 
             if (filtered.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Tidak ada peserta didik yang sesuai filter.</td></tr>`;
