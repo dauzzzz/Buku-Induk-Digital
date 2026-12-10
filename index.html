@@ -960,7 +960,7 @@
                 <div><label class="font-bold block mb-1">Jenis Kelamin</label><select id="modalGender" class="w-full border p-2 rounded-xl"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
                 <div><label class="font-bold block mb-1">Agama</label><input type="text" id="modalAgama" value="Islam" class="w-full border p-2 rounded-xl"></div>
                 <div><label class="font-bold block mb-1">Tempat Lahir</label><input type="text" id="modalTempatLahir" class="w-full border p-2 rounded-xl"></div>
-                <div><label class="font-bold block mb-1">Tanggal Lahir</label><input type="text" id="modalTglLahir" class="w-full border p-2 rounded-xl"></div>
+                <div><label class="font-bold block mb-1">Tanggal Lahir (DD/MM/YYYY)</label><input type="text" id="modalTglLahir" placeholder="DD/MM/YYYY" class="w-full border p-2 rounded-xl"></div>
                 <div><label class="font-bold block mb-1">Kelas</label><select id="modalKelas" class="w-full border p-2 rounded-xl"><option value="Kelas I">Kelas I</option><option value="Kelas II">Kelas II</option><option value="Kelas III">Kelas III</option><option value="Kelas IV">Kelas IV</option><option value="Kelas V" selected>Kelas V</option><option value="Kelas VI">Kelas VI</option></select></div>
                 <div><label class="font-bold block mb-1">Status</label><select id="modalStatus" class="w-full border p-2 rounded-xl"><option value="Aktif">Aktif</option><option value="Lulus">Lulus</option><option value="Pindah">Pindah</option></select></div>
                 <div><label class="font-bold block mb-1">Nama Ayah</label><input type="text" id="modalAyah" class="w-full border p-2 rounded-xl"></div>
@@ -3499,6 +3499,59 @@
         // ==========================================
         // IMPOR & EKSPOR EXCEL STANDAR
         // ==========================================
+        function formatExcelDateToDDMMYYYY(rawVal) {
+            if (rawVal === null || rawVal === undefined || rawVal === '') return '';
+            const pad2 = (n) => String(n).padStart(2, '0');
+
+            // 1. Jika berupa objek Date
+            if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+                return `${pad2(rawVal.getDate())}/${pad2(rawVal.getMonth() + 1)}/${rawVal.getFullYear()}`;
+            }
+
+            // 2. Jika berupa angka serial tanggal Excel (contoh: 42234)
+            const strVal = String(rawVal).trim();
+            if (/^\d{4,6}(\.\d+)?$/.test(strVal)) {
+                const serial = parseFloat(strVal);
+                if (serial >= 1 && serial <= 100000) {
+                    const utcDays = Math.floor(serial - 25569);
+                    const utcDate = new Date(utcDays * 86400 * 1000);
+                    if (!isNaN(utcDate.getTime())) {
+                        return `${pad2(utcDate.getUTCDate())}/${pad2(utcDate.getUTCMonth() + 1)}/${utcDate.getUTCFullYear()}`;
+                    }
+                }
+            }
+
+            // 3. Jika format YYYY-MM-DD atau YYYY/MM/DD
+            const isoMatch = strVal.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+            if (isoMatch) {
+                return `${pad2(isoMatch[3])}/${pad2(isoMatch[2])}/${isoMatch[1]}`;
+            }
+
+            // 4. Jika format DD-MM-YYYY atau DD/MM/YYYY
+            const dmyMatch = strVal.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+            if (dmyMatch) {
+                return `${pad2(dmyMatch[1])}/${pad2(dmyMatch[2])}/${dmyMatch[3]}`;
+            }
+
+            // 5. Jika format teks bulan Indonesia/Inggris (contoh: 12 Mei 2015)
+            const bulanMap = {
+                januari: '01', jan: '01', februari: '02', feb: '02', maret: '03', mar: '03',
+                april: '04', apr: '04', mei: '05', may: '05', juni: '06', jun: '06',
+                juli: '07', jul: '07', agustus: '08', agu: '08', aug: '08',
+                september: '09', sep: '09', oktober: '10', okt: '10', oct: '10',
+                november: '11', nov: '11', desember: '12', des: '12', dec: '12'
+            };
+            const textDateMatch = strVal.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
+            if (textDateMatch) {
+                const mKey = textDateMatch[2].toLowerCase();
+                if (bulanMap[mKey]) {
+                    return `${pad2(textDateMatch[1])}/${bulanMap[mKey]}/${textDateMatch[3]}`;
+                }
+            }
+
+            return strVal;
+        }
+
         function exportFullBukuIndukExcel() {
             if (typeof XLSX === 'undefined') return showNotification('Library Excel sedang dimuat...', 'info');
             const ws = XLSX.utils.json_to_sheet(studentsData);
@@ -3509,24 +3562,88 @@
         }
 
         function downloadTemplateSiswa() {
-            if (typeof XLSX === 'undefined') return;
-            const ws = XLSX.utils.json_to_sheet([{ NIS: '1401', NISN: '0161234567', Nama: 'CONTOH SISWA', Gender: 'Laki-laki', Kelas: 'Kelas I', TempatLahir: 'Lamongan', TglLahir: '01 Januari 2019', Ayah: 'Budi', Ibu: 'Siti' }]);
+            if (typeof XLSX === 'undefined') return showNotification('Library Excel sedang dimuat...', 'info');
+            // Sesuai persis dengan seluruh kolom di fitur Tambah Peserta Didik (#studentModal)
+            const templateRows = [
+                {
+                    'NIS': '1401',
+                    'NISN': '0161234567',
+                    'Nama Lengkap': 'CONTOH NAMA SISWA',
+                    'Jenis Kelamin': 'Laki-laki',
+                    'Agama': 'Islam',
+                    'Tempat Lahir': 'Lamongan',
+                    'Tanggal Lahir (DD/MM/YYYY)': '15/05/2019',
+                    'Kelas': 'Kelas I',
+                    'Status': 'Aktif',
+                    'Nama Ayah': 'Budi Santoso',
+                    'Pekerjaan Ayah': 'Wiraswasta',
+                    'Nama Ibu': 'Siti Aminah',
+                    'Pekerjaan Ibu': 'IRT',
+                    'Alamat': 'Ds. Gedongboyountung, Kec. Turi',
+                    'No. Telepon': '081234567890'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(templateRows);
+            ws['!cols'] = [
+                { wch: 10 }, { wch: 15 }, { wch: 28 }, { wch: 15 }, { wch: 12 },
+                { wch: 16 }, { wch: 26 }, { wch: 12 }, { wch: 10 }, { wch: 20 },
+                { wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 30 }, { wch: 16 }
+            ];
+            // Paksa kolom Tanggal Lahir, NIS, NISN, dan No. Telepon bertipe teks agar DD/MM/YYYY tidak berubah
+            ['A2', 'B2', 'G2', 'O2'].forEach(addr => {
+                if (ws[addr]) ws[addr].t = 's';
+            });
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Template_Siswa');
             XLSX.writeFile(wb, 'Template_Siswa_Buku_Induk.xlsx');
         }
 
         function downloadTemplateNilai() {
-            if (typeof XLSX === 'undefined') return;
-            const ws = XLSX.utils.json_to_sheet([{ NISN: studentsData[0]?.nisn || '0152331980', Kelas: 'Kelas V', Semester: '2', Mapel: mapelData[0]?.nama || 'Matematika', Nilai: 90 }]);
+            if (typeof XLSX === 'undefined') return showNotification('Library Excel sedang dimuat...', 'info');
+            // Sesuai dengan fitur Input Nilai Manual (#nilaiModal)
+            const sampleSt = studentsData[0] || { nis: '1356', nisn: '0152331980', nama: 'CONTOH SISWA', kelas: 'Kelas V' };
+            const templateRows = [
+                {
+                    'NIS': sampleSt.nis || '1356',
+                    'NISN': sampleSt.nisn || '0152331980',
+                    'Nama Siswa': sampleSt.nama || 'CONTOH SISWA',
+                    'T.P': schoolIdentity.activeTp || '2025/2026',
+                    'Kelas': normalizeKelasToRoman(sampleSt.kelas || 'Kelas V'),
+                    'Semester': '2',
+                    'Mata Pelajaran': mapelData[0]?.nama || 'Pendidikan Agama Islam dan Budi Pekerti',
+                    'Nilai (0-100)': 90
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(templateRows);
+            ws['!cols'] = [
+                { wch: 10 }, { wch: 15 }, { wch: 28 }, { wch: 12 },
+                { wch: 12 }, { wch: 10 }, { wch: 38 }, { wch: 14 }
+            ];
+            ['A2', 'B2', 'F2'].forEach(addr => {
+                if (ws[addr]) ws[addr].t = 's';
+            });
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Template_Nilai');
             XLSX.writeFile(wb, 'Template_Nilai_Rapor.xlsx');
         }
 
         function downloadTemplateGuru() {
-            if (typeof XLSX === 'undefined') return;
-            const ws = XLSX.utils.json_to_sheet([{ Nama: 'Contoh Guru, S.Pd.', NIP: '19900101 201903 1 001', Jabatan: 'Guru Kelas', WaliKelas: 'Kelas I' }]);
+            if (typeof XLSX === 'undefined') return showNotification('Library Excel sedang dimuat...', 'info');
+            // Sesuai dengan fitur Tambah Data Guru (#guruModal) & tabel Data Guru
+            const templateRows = [
+                {
+                    'Nama Lengkap & Gelar': 'Contoh Guru, S.Pd.',
+                    'NIP': '19900101 201903 1 001',
+                    'Jabatan': 'Guru Kelas',
+                    'Wali Kelas': 'Kelas I',
+                    'Pendidikan': 'S1 PGSD'
+                }
+            ];
+            const ws = XLSX.utils.json_to_sheet(templateRows);
+            ws['!cols'] = [
+                { wch: 30 }, { wch: 24 }, { wch: 20 }, { wch: 14 }, { wch: 16 }
+            ];
+            if (ws['B2']) ws['B2'].t = 's';
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Template_Guru');
             XLSX.writeFile(wb, 'Template_Guru.xlsx');
@@ -3544,50 +3661,120 @@
             document.getElementById('importPreviewBox')?.classList.add('hidden');
         }
 
+        function getRowFieldValue(row, candidateKeys) {
+            if (!row || typeof row !== 'object') return '';
+            const keys = Object.keys(row);
+            for (const cand of candidateKeys) {
+                if (row[cand] !== undefined && row[cand] !== '') return row[cand];
+                const lowCand = cand.toLowerCase();
+                const matchedKey = keys.find(k => k.trim().toLowerCase() === lowCand);
+                if (matchedKey && row[matchedKey] !== undefined && row[matchedKey] !== '') {
+                    return row[matchedKey];
+                }
+            }
+            return '';
+        }
+
         async function confirmCommitImport() {
             if (!pendingImportData) return;
             const { type, rows } = pendingImportData;
+            let processedCount = 0;
+
             if (type === 'siswa') {
                 rows.forEach(r => {
-                    if (!r.Nama) return;
+                    const nama = String(getRowFieldValue(r, ['Nama Lengkap', 'Nama', 'Nama Siswa'])).trim();
+                    if (!nama) return;
+                    const rawGender = String(getRowFieldValue(r, ['Jenis Kelamin', 'Gender', 'L/P'])).trim();
+                    const genderNorm = /^p|perempuan|wanita/i.test(rawGender) ? 'Perempuan' : 'Laki-laki';
+                    const rawStatus = String(getRowFieldValue(r, ['Status'])).trim();
+                    const statusNorm = /lulus/i.test(rawStatus) ? 'Lulus' : (/pindah/i.test(rawStatus) ? 'Pindah' : 'Aktif');
+                    const rawTgl = getRowFieldValue(r, ['Tanggal Lahir (DD/MM/YYYY)', 'Tanggal Lahir', 'TglLahir', 'Tgl Lahir']);
+
                     studentsData.push({
                         id: 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
-                        nis: String(r.NIS || '-'),
-                        nisn: String(r.NISN || '-'),
-                        nama: String(r.Nama).trim(),
-                        gender: r.Gender || 'Laki-laki',
-                        kelas: normalizeKelasToRoman(r.Kelas || 'Kelas I'),
-                        tempatLahir: r.TempatLahir || '',
-                        tglLahir: r.TglLahir || '',
-                        ayah: r.Ayah || '',
-                        ibu: r.Ibu || '',
-                        status: 'Aktif'
+                        nis: String(getRowFieldValue(r, ['NIS']) || '-').trim(),
+                        nisn: String(getRowFieldValue(r, ['NISN']) || '-').trim(),
+                        nama,
+                        gender: genderNorm,
+                        agama: String(getRowFieldValue(r, ['Agama']) || 'Islam').trim(),
+                        tempatLahir: String(getRowFieldValue(r, ['Tempat Lahir', 'TempatLahir']) || '').trim(),
+                        tglLahir: formatExcelDateToDDMMYYYY(rawTgl),
+                        kelas: normalizeKelasToRoman(getRowFieldValue(r, ['Kelas']) || 'Kelas I'),
+                        status: statusNorm,
+                        ayah: String(getRowFieldValue(r, ['Nama Ayah', 'Ayah']) || '').trim(),
+                        pekerjaanAyah: String(getRowFieldValue(r, ['Pekerjaan Ayah', 'PekerjaanAyah']) || '').trim(),
+                        ibu: String(getRowFieldValue(r, ['Nama Ibu', 'Ibu']) || '').trim(),
+                        pekerjaanIbu: String(getRowFieldValue(r, ['Pekerjaan Ibu', 'PekerjaanIbu']) || '').trim(),
+                        alamat: String(getRowFieldValue(r, ['Alamat']) || '').trim(),
+                        telp: String(getRowFieldValue(r, ['No. Telepon', 'Telepon', 'Kontak', 'No Telp']) || '-').trim()
                     });
+                    processedCount++;
                 });
             } else if (type === 'nilai') {
                 rows.forEach(r => {
-                    const st = studentsData.find(s => String(s.nisn) === String(r.NISN));
-                    if (!st || !r.Mapel) return;
-                    nilaiData.push({
-                        id: 'imp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
-                        studentId: st.id,
-                        tp: schoolIdentity.activeTp,
-                        kelas: normalizeKelasToRoman(r.Kelas || st.kelas),
-                        semester: normalizeSemester(r.Semester || '2'),
-                        mapel: resolveMapelToAppName(r.Mapel),
-                        nilai: Number(r.Nilai) || 0
-                    });
+                    const nisnVal = String(getRowFieldValue(r, ['NISN'])).trim();
+                    const nisVal = String(getRowFieldValue(r, ['NIS'])).trim();
+                    const namaVal = String(getRowFieldValue(r, ['Nama Siswa', 'Nama Lengkap', 'Nama'])).trim().toLowerCase();
+                    const mapelRaw = String(getRowFieldValue(r, ['Mata Pelajaran', 'Mapel'])).trim();
+                    const nilaiRaw = getRowFieldValue(r, ['Nilai (0-100)', 'Nilai']);
+
+                    const st = studentsData.find(s =>
+                        (nisnVal && nisnVal !== '-' && String(s.nisn).trim() === nisnVal) ||
+                        (nisVal && nisVal !== '-' && String(s.nis).trim() === nisVal) ||
+                        (namaVal && String(s.nama).trim().toLowerCase() === namaVal)
+                    );
+                    if (!st || !mapelRaw || nilaiRaw === '') return;
+
+                    const kelasNorm = normalizeKelasToRoman(getRowFieldValue(r, ['Kelas']) || st.kelas);
+                    const semNorm = normalizeSemester(getRowFieldValue(r, ['Semester', 'Sem']) || '2');
+                    const tpNorm = String(getRowFieldValue(r, ['T.P', 'TP', 'Tahun Pelajaran']) || schoolIdentity.activeTp || '2025/2026').trim();
+                    const mapelResolved = resolveMapelToAppName(mapelRaw);
+                    const nilaiNum = Math.max(0, Math.min(100, Number(nilaiRaw) || 0));
+
+                    const existingIdx = nilaiData.findIndex(n =>
+                        String(n.studentId) === String(st.id) &&
+                        normalizeKelasToRoman(n.kelas) === kelasNorm &&
+                        normalizeSemester(n.semester) === semNorm &&
+                        String(n.mapel).toLowerCase() === String(mapelResolved).toLowerCase()
+                    );
+                    if (existingIdx !== -1) {
+                        nilaiData[existingIdx].nilai = nilaiNum;
+                        nilaiData[existingIdx].tp = tpNorm;
+                    } else {
+                        nilaiData.push({
+                            id: 'imp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                            studentId: st.id,
+                            tp: tpNorm,
+                            kelas: kelasNorm,
+                            semester: semNorm,
+                            mapel: mapelResolved,
+                            nilai: nilaiNum
+                        });
+                    }
+                    processedCount++;
                 });
             } else if (type === 'guru') {
                 rows.forEach(r => {
-                    if (!r.Nama) return;
-                    guruData.push({ id: 'g-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5), nama: r.Nama, nip: r.NIP || '-', jabatan: r.Jabatan || 'Guru', waliKelas: r.WaliKelas || '-', pendidikan: 'S1' });
+                    const nama = String(getRowFieldValue(r, ['Nama Lengkap & Gelar', 'Nama Lengkap', 'Nama'])).trim();
+                    if (!nama) return;
+                    const waliRaw = String(getRowFieldValue(r, ['Wali Kelas', 'WaliKelas']) || '-').trim();
+                    const waliNorm = (!waliRaw || waliRaw === '-') ? '-' : normalizeKelasToRoman(waliRaw);
+
+                    guruData.push({
+                        id: 'g-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                        nama,
+                        nip: String(getRowFieldValue(r, ['NIP']) || '-').trim(),
+                        jabatan: String(getRowFieldValue(r, ['Jabatan']) || 'Guru Kelas').trim(),
+                        waliKelas: waliNorm,
+                        pendidikan: String(getRowFieldValue(r, ['Pendidikan']) || 'S1').trim()
+                    });
+                    processedCount++;
                 });
             }
             cancelImportPreview();
-            await saveToStorage(`Impor Excel ${type} (${rows.length} baris)`);
+            await saveToStorage(`Impor Excel ${type} (${processedCount} baris)`);
             refreshAllViews();
-            showNotification(`Impor ${type} berhasil disimpan!`, 'success');
+            showNotification(`Impor ${type} berhasil disimpan (${processedCount} data)!`, 'success');
         }
 
         function handleGenericExcelRead(event, type) {
@@ -3596,7 +3783,7 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true });
                 showImportPreview(type, rows);
                 event.target.value = '';
             };
