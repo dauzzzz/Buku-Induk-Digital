@@ -528,6 +528,9 @@
                         <p id="siswaCountLabel" class="text-[11px] text-slate-500">Menampilkan peserta didik</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnBulkDeleteStudents" onclick="openBulkDeleteStudentsModal()" disabled class="bg-rose-600 hover:bg-rose-500 disabled:bg-rose-300 disabled:cursor-not-allowed text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer transition">
+                            <i class="fa-solid fa-trash-can mr-1"></i>Hapus Massal (<span id="selectedStudentsCount">0</span>)
+                        </button>
                         <button type="button" onclick="openKenaikanKelasModal()" class="bg-amber-500 hover:bg-amber-400 text-white font-bold px-3.5 py-2 rounded-xl text-xs cursor-pointer">
                             <i class="fa-solid fa-angles-up mr-1"></i>Kenaikan Kelas Massal
                         </button>
@@ -558,6 +561,9 @@
                     <table class="w-full text-xs border-collapse">
                         <thead>
                             <tr class="bg-slate-100 font-bold border-b">
+                                <th class="p-3 text-center w-10">
+                                    <input type="checkbox" id="selectAllStudentsCheckbox" onchange="toggleSelectAllFilteredStudents(this.checked)" title="Pilih semua siswa yang tampil" class="w-4 h-4 rounded text-indigo-600 cursor-pointer">
+                                </th>
                                 <th class="p-3 text-left">No</th>
                                 <th class="p-3 text-left">NIS / NISN</th>
                                 <th class="p-3 text-left">Nama Lengkap</th>
@@ -1322,6 +1328,7 @@
         let chartSiswaKelasInstance = null;
         let pendingDeleteTarget = null;
         let pendingImportData = null;
+        let selectedStudentIds = new Set();
 
         // State untuk Kamera & Scanner
         let cameraStream = null;
@@ -2574,17 +2581,17 @@
                     <div class="grid grid-cols-2 gap-6 pt-6 text-center text-[10px]">
                         <div>
                             <p>Mengetahui,</p>
-                            <p class="font-bold">Kepala Sekolah</p>
+                            <p>Kepala Sekolah</p>
                             <div class="h-14"></div>
-                            <p class="font-extrabold underline">${escapeHtml(rec.sign.kepsekNama || schoolIdentity.kepsek)}</p>
-                            <p>NIP. ${escapeHtml(rec.sign.kepsekNip || schoolIdentity.nipKepsek)}</p>
+                            <p class="font-extrabold underline">${escapeHtml(rec.sign?.kepsekNama || schoolIdentity.kepsek || '-')}</p>
+                            <p>NIP. ${escapeHtml(rec.sign?.kepsekNip || schoolIdentity.nipKepsek || '-')}</p>
                         </div>
                         <div>
-                            <p>${escapeHtml(rec.sign.tempat || 'Lamongan')}, ${escapeHtml(rec.sign.tanggal || '')}</p>
-                            <p class="font-bold">Wali Kelas</p>
+                            <p>${escapeHtml(rec.sign?.tempat || 'Lamongan')}, ${escapeHtml(rec.sign?.tanggal || '')}</p>
+                            <p>Wali Kelas</p>
                             <div class="h-14"></div>
-                            <p class="font-extrabold underline">${escapeHtml(rec.sign.waliNama || '-')}</p>
-                            <p>NIP. ${escapeHtml(rec.sign.waliNip || '-')}</p>
+                            <p class="font-extrabold underline">${escapeHtml(rec.sign?.waliNama || '-')}</p>
+                            <p>NIP. ${escapeHtml(rec.sign?.waliNip || '-')}</p>
                         </div>
                     </div>
                 </div>
@@ -2596,78 +2603,168 @@
             if (!area) return;
             const st = studentsData.find(s => String(s.id) === String(activeStudentId)) || studentsData[0];
             if (!st) {
-                area.innerHTML = `<p class="text-center text-slate-400 p-8">Belum ada data siswa.</p>`;
+                area.innerHTML = `<p class="text-center text-slate-400 py-10">Belum ada data peserta didik.</p>`;
                 return;
             }
             area.innerHTML = buildSingleBukuIndukHtml(st);
+            updatePreviewPaperLayout();
         }
 
         function updatePreviewPaperLayout() {
+            const wrapper = document.getElementById('previewSheetWrapper');
             const orient = document.getElementById('printOrientation')?.value || 'portrait';
-            const wrap = document.getElementById('previewSheetWrapper');
-            if (!wrap) return;
+            if (!wrapper) return;
             if (orient === 'landscape') {
-                wrap.classList.remove('max-w-4xl');
-                wrap.classList.add('max-w-6xl');
+                wrapper.classList.remove('max-w-4xl');
+                wrapper.classList.add('max-w-6xl');
             } else {
-                wrap.classList.remove('max-w-6xl');
-                wrap.classList.add('max-w-4xl');
+                wrapper.classList.remove('max-w-6xl');
+                wrapper.classList.add('max-w-4xl');
             }
         }
 
         function triggerFlexiblePrintSingle() {
+            const paper = document.getElementById('printPaperSize')?.value || 'f4';
+            const orient = document.getElementById('printOrientation')?.value || 'portrait';
+            const pageSize = paper === 'a4' ? `A4 ${orient}` : (orient === 'landscape' ? '330mm 215mm' : '215mm 330mm');
+            let styleEl = document.getElementById('dynamicPrintPageStyle');
+            if (!styleEl) {
+                styleEl = document.createElement('style');
+                styleEl.id = 'dynamicPrintPageStyle';
+                document.head.appendChild(styleEl);
+            }
+            styleEl.textContent = `@media print { @page { size: ${pageSize}; margin: 10mm; } }`;
             window.print();
         }
 
         function printMassalBukuInduk() {
-            const fKelas = document.getElementById('biFilterKelas')?.value || document.getElementById('previewFilterKelas')?.value || 'ALL';
-            const list = studentsData.filter(s => fKelas === 'ALL' || normalizeKelasToRoman(s.kelas) === fKelas);
+            const fKelas = document.getElementById('previewFilterKelas')?.value || document.getElementById('biFilterKelas')?.value || 'ALL';
+            const list = studentsData
+                .filter(s => fKelas === 'ALL' || normalizeKelasToRoman(s.kelas) === fKelas)
+                .sort(compareStudentsByNis);
             if (list.length === 0) {
-                showNotification('Tidak ada siswa untuk dicetak.', 'error');
+                showNotification('Tidak ada peserta didik pada kelas terpilih untuk dicetak.', 'info');
                 return;
             }
+            showBukuIndukSubView('preview');
             const area = document.getElementById('printableArea');
-            if (!area) return;
-            area.innerHTML = list.map((st, idx) =>
-                `<div class="${idx < list.length - 1 ? 'page-break' : ''}">${buildSingleBukuIndukHtml(st)}</div>`
-            ).join('');
-            setTimeout(() => window.print(), 150);
-        }
-
-        // ==========================================
-        // DATA PESERTA DIDIK, GURU, MAPEL & MUTASI
-        // ==========================================
-        function compareStudentsByNis(a, b) {
-            const nisA = String(a?.nis ?? '').trim();
-            const nisB = String(b?.nis ?? '').trim();
-            const emptyA = !nisA || nisA === '-';
-            const emptyB = !nisB || nisB === '-';
-            if (emptyA && !emptyB) return 1;
-            if (!emptyA && emptyB) return -1;
-            if (!emptyA && !emptyB) {
-                const cmp = nisA.localeCompare(nisB, 'id', { numeric: true, sensitivity: 'base' });
-                if (cmp !== 0) return cmp;
+            if (area) {
+                area.innerHTML = list.map((st, idx) =>
+                    `<div class="${idx < list.length - 1 ? 'page-break' : ''}">${buildSingleBukuIndukHtml(st)}</div>`
+                ).join('');
             }
-            return String(a?.nama ?? '').localeCompare(String(b?.nama ?? ''), 'id', { sensitivity: 'base' });
+            setTimeout(() => {
+                triggerFlexiblePrintSingle();
+            }, 250);
         }
 
-        function renderFullStudentsTable() {
-            const tbody = document.getElementById('fullStudentsTableBody');
-            if (!tbody) return;
+        function compareStudentsByNis(a, b) {
+            const rawA = String(a?.nis || '').trim();
+            const rawB = String(b?.nis || '').trim();
+            const isEmptyA = !rawA || rawA === '-';
+            const isEmptyB = !rawB || rawB === '-';
+            if (isEmptyA && isEmptyB) return String(a?.nama || '').localeCompare(String(b?.nama || ''), 'id');
+            if (isEmptyA) return 1;
+            if (isEmptyB) return -1;
+            const numA = parseInt(rawA.replace(/\D/g, ''), 10);
+            const numB = parseInt(rawB.replace(/\D/g, ''), 10);
+            if (!isNaN(numA) && !isNaN(numB) && numA !== numB) return numA - numB;
+            const cmp = rawA.localeCompare(rawB, 'id', { numeric: true });
+            return cmp !== 0 ? cmp : String(a?.nama || '').localeCompare(String(b?.nama || ''), 'id');
+        }
+
+        function updateBulkDeleteStudentsUI(filteredList = null) {
+            // Bersihkan ID yang sudah tidak ada di database
+            const validIds = new Set(studentsData.map(s => String(s.id)));
+            Array.from(selectedStudentIds).forEach(id => {
+                if (!validIds.has(String(id))) selectedStudentIds.delete(id);
+            });
+
+            const count = selectedStudentIds.size;
+            setElText('selectedStudentsCount', count);
+            const btn = document.getElementById('btnBulkDeleteStudents');
+            if (btn) btn.disabled = count === 0;
+
+            const selectAllCb = document.getElementById('selectAllStudentsCheckbox');
+            if (selectAllCb) {
+                const rows = Array.isArray(filteredList) ? filteredList : getFilteredStudentsForTable();
+                if (rows.length === 0) {
+                    selectAllCb.checked = false;
+                    selectAllCb.indeterminate = false;
+                } else {
+                    const selectedInView = rows.filter(s => selectedStudentIds.has(String(s.id))).length;
+                    selectAllCb.checked = selectedInView === rows.length;
+                    selectAllCb.indeterminate = selectedInView > 0 && selectedInView < rows.length;
+                }
+            }
+        }
+
+        function getFilteredStudentsForTable() {
             const q = String(document.getElementById('filterSiswaQuery')?.value || '').trim().toLowerCase();
             const fKelas = document.getElementById('filterSiswaKelas')?.value || 'ALL';
             const fStatus = document.getElementById('filterSiswaStatus')?.value || 'ALL';
 
-            const filtered = studentsData.filter(s => {
+            return studentsData.filter(s => {
                 const matchQ = !q || String(s.nama).toLowerCase().includes(q) || String(s.nis).includes(q) || String(s.nisn).includes(q);
                 const matchK = fKelas === 'ALL' || normalizeKelasToRoman(s.kelas) === fKelas;
                 const matchS = fStatus === 'ALL' || (s.status || 'Aktif') === fStatus;
                 return matchQ && matchK && matchS;
             }).sort(compareStudentsByNis);
+        }
+
+        function toggleSelectStudentRow(studentId, isChecked) {
+            const key = String(studentId);
+            if (isChecked) selectedStudentIds.add(key);
+            else selectedStudentIds.delete(key);
+            updateBulkDeleteStudentsUI();
+        }
+
+        function toggleSelectAllFilteredStudents(isChecked) {
+            const filtered = getFilteredStudentsForTable();
+            filtered.forEach(s => {
+                const key = String(s.id);
+                if (isChecked) selectedStudentIds.add(key);
+                else selectedStudentIds.delete(key);
+            });
+            renderFullStudentsTable();
+        }
+
+        function openBulkDeleteStudentsModal() {
+            updateBulkDeleteStudentsUI();
+            const ids = Array.from(selectedStudentIds);
+            if (ids.length === 0) {
+                showNotification('Centang minimal satu peserta didik yang ingin dihapus.', 'info');
+                return;
+            }
+            pendingDeleteTarget = {
+                type: 'students_bulk',
+                ids,
+                label: `${ids.length} peserta didik`
+            };
+            setElText('confirmDeleteTitle', 'Konfirmasi Hapus Massal');
+            setElText('confirmDeleteMessage', `Apakah Anda yakin ingin menghapus ${ids.length} peserta didik terpilih beserta data nilai dan catatan Buku Induk terkait? Tindakan ini tidak dapat dibatalkan.`);
+            document.getElementById('confirmDeleteModal')?.classList.remove('hidden');
+        }
+
+        function renderFullStudentsTable() {
+            const tbody = document.getElementById('fullStudentsTableBody');
+            if (!tbody) return;
+            const filtered = getFilteredStudentsForTable();
 
             setElText('siswaCountLabel', `Menampilkan ${filtered.length} dari ${studentsData.length} peserta didik (Urut NIS)`);
-            tbody.innerHTML = filtered.map((s, i) => `
-                <tr class="hover:bg-slate-50">
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-400">Tidak ada peserta didik yang sesuai filter.</td></tr>`;
+                updateBulkDeleteStudentsUI(filtered);
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((s, i) => {
+                const isChecked = selectedStudentIds.has(String(s.id));
+                return `
+                <tr class="hover:bg-slate-50 ${isChecked ? 'bg-rose-50/50' : ''}">
+                    <td class="p-3 text-center">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSelectStudentRow('${s.id}', this.checked)" class="w-4 h-4 rounded text-indigo-600 cursor-pointer">
+                    </td>
                     <td class="p-3">${i + 1}</td>
                     <td class="p-3 font-mono text-[11px]">${escapeHtml(s.nis)} / ${escapeHtml(s.nisn)}</td>
                     <td class="p-3 font-bold text-slate-900">${escapeHtml(s.nama)}</td>
@@ -2681,7 +2778,9 @@
                         <button type="button" onclick="openConfirmDeleteModal('student', '${s.id}', '${escapeHtml(s.nama)}')" class="text-rose-600 hover:text-rose-800 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
-            `).join('');
+            `;
+            }).join('');
+            updateBulkDeleteStudentsUI(filtered);
         }
 
         function openAddStudentModal() {
@@ -3903,13 +4002,23 @@
 
         async function executeConfirmedDelete() {
             if (!pendingDeleteTarget) return;
-            const { type, id, label } = pendingDeleteTarget;
-            if (type === 'student') studentsData = studentsData.filter(s => String(s.id) !== String(id));
-            else if (type === 'guru') guruData = guruData.filter(g => String(g.id) !== String(id));
+            const { type, id, ids, label } = pendingDeleteTarget;
+            if (type === 'student') {
+                studentsData = studentsData.filter(s => String(s.id) !== String(id));
+                selectedStudentIds.delete(String(id));
+            } else if (type === 'students_bulk' && Array.isArray(ids)) {
+                const deleteSet = new Set(ids.map(x => String(x)));
+                studentsData = studentsData.filter(s => !deleteSet.has(String(s.id)));
+                nilaiData = nilaiData.filter(n => !deleteSet.has(String(n.studentId)));
+                deleteSet.forEach(delId => {
+                    if (bukuIndukRecords[delId]) delete bukuIndukRecords[delId];
+                });
+                selectedStudentIds.clear();
+            } else if (type === 'guru') guruData = guruData.filter(g => String(g.id) !== String(id));
             else if (type === 'mapel') mapelData = mapelData.filter(m => String(m.id) !== String(id));
             else if (type === 'nilai') nilaiData = nilaiData.filter(n => String(n.id) !== String(id));
             closeConfirmDeleteModal();
-            await saveToStorage(`Hapus ${type}: ${label}`);
+            await saveToStorage(`Hapus ${type === 'students_bulk' ? 'massal siswa' : type}: ${label}`);
             refreshAllViews();
             showNotification(`${label} berhasil dihapus.`, 'success');
         }
@@ -3924,7 +4033,8 @@
             saveSectionDHabits, saveSectionEProfiles, addEkskulRow, removeEkskulRow, addPrestasiRow, removePrestasiRow,
             addAbsensiRow, removeAbsensiRow, saveSectionFAll, saveSectionGPromotions, autoFillWaliNip, saveSectionHSign,
             updatePreviewPaperLayout, triggerFlexiblePrintSingle, printMassalBukuInduk,
-            renderBukuIndukMasterTable, renderFullStudentsTable, openAddStudentModal, openEditStudentModal, closeStudentModal, saveStudentData,
+            renderBukuIndukMasterTable, renderFullStudentsTable, toggleSelectStudentRow, toggleSelectAllFilteredStudents, openBulkDeleteStudentsModal,
+            openAddStudentModal, openEditStudentModal, closeStudentModal, saveStudentData,
             openKenaikanKelasModal, closeKenaikanKelasModal, executeKenaikanKelasMassal,
             openAddGuruModal, closeGuruModal, saveGuruData, openAddMapelModal, closeMapelModal, saveMapelData,
             switchNilaiViewMode, handleNilaiFilterChange, resetNilaiFilters, toggleNilaiStudentDetail,
