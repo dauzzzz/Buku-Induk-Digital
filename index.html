@@ -50,7 +50,7 @@
     <!-- SIDEBAR NAVIGASI UTAMA (DESKTOP) -->
     <aside class="no-print hidden md:flex md:w-64 bg-slate-950 text-white flex-col shrink-0 min-h-screen border-r border-slate-800 select-none">
         <div class="p-5 flex items-center space-x-3 border-b border-slate-800/80">
-            <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-white text-base shadow-lg">BI</div>
+            <div id="sidebarSchoolLogoBox" class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-extrabold text-white text-base shadow-lg overflow-hidden shrink-0">BI</div>
             <div>
                 <h1 class="font-extrabold text-sm tracking-tight text-white leading-tight">BUKU INDUK DIGITAL</h1>
                 <p class="text-[11px] text-slate-400">SDN Gedongboyountung</p>
@@ -93,7 +93,7 @@
         <!-- HEADER ATAS -->
         <header class="no-print bg-white border-b border-slate-200 px-3 sm:px-6 py-2.5 sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center space-x-2 flex-1 min-w-[180px] max-w-md">
-                <div class="md:hidden w-8 h-8 rounded-lg bg-indigo-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0">BI</div>
+                <div id="mobileSchoolLogoBox" class="md:hidden w-8 h-8 rounded-lg bg-indigo-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0 overflow-hidden">BI</div>
                 <div class="relative flex-1">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                     <input type="text" placeholder="Cari siswa, NISN, guru..." onchange="handleGlobalSearch(this.value)" class="w-full pl-8 pr-3 py-1.5 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-indigo-500 rounded-xl text-xs focus:outline-none transition">
@@ -786,6 +786,32 @@
                     <div><label class="font-bold block mb-1">Nama Kepala Sekolah</label><input type="text" id="setSchKepsek" class="w-full border p-2.5 rounded-xl"></div>
                     <div><label class="font-bold block mb-1">NIP Kepala Sekolah</label><input type="text" id="setSchNipKepsek" class="w-full border p-2.5 rounded-xl"></div>
                 </div>
+
+                <!-- PENGATURAN LOGO SEKOLAH (URL) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                        <div id="setSchLogoPreviewBox" class="w-20 h-20 rounded-2xl bg-white border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                            <img id="setSchLogoPreviewImg" src="" alt="Pratinjau Logo Sekolah" class="hidden w-full h-full object-contain p-1.5">
+                            <div id="setSchLogoPreviewFallback" class="text-center text-slate-400 px-2">
+                                <i class="fa-regular fa-image text-xl block mb-0.5"></i>
+                                <span class="text-[10px] font-semibold">Belum ada logo</span>
+                            </div>
+                        </div>
+                        <div class="flex-1 space-y-1.5">
+                            <label for="setSchLogoUrl" class="font-bold text-slate-800 block">
+                                <i class="fa-solid fa-link text-indigo-600 mr-1"></i>URL Logo Sekolah
+                            </label>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <input type="url" id="setSchLogoUrl" oninput="previewSchoolLogoUrl(this.value)" placeholder="https://contoh.com/logo-sekolah.png" class="flex-1 bg-white border border-slate-300 p-2.5 rounded-xl focus:outline-none focus:border-indigo-500">
+                                <button type="button" onclick="clearSchoolLogoUrl()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3.5 py-2.5 rounded-xl cursor-pointer transition shrink-0">
+                                    <i class="fa-solid fa-trash-can mr-1"></i>Hapus Logo
+                                </button>
+                            </div>
+                            <p class="text-[11px] text-slate-500">Tempel tautan langsung gambar logo sekolah (<code>.png</code>, <code>.jpg</code>, <code>.webp</code>, atau <code>.svg</code>). Logo akan tampil otomatis di Sidebar, halaman Login, dan Kop Cetak Buku Induk.</p>
+                        </div>
+                    </div>
+                </div>
+
                 <button type="button" onclick="saveGlobalSchoolSettings()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-5 py-2.5 rounded-xl cursor-pointer">Simpan Pengaturan Sekolah</button>
             </section>
 
@@ -1104,7 +1130,7 @@
     <div id="fullScreenLoginGate" class="no-print fixed inset-0 bg-slate-950 z-[100] flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col border border-slate-200">
             <div class="bg-gradient-to-tr from-indigo-900 to-blue-900 text-white p-8 text-center space-y-2">
-                <div class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center font-extrabold text-white text-2xl mx-auto shadow-lg border border-white/20">BI</div>
+                <div id="gateSchoolLogoBox" class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center font-extrabold text-white text-2xl mx-auto shadow-lg border border-white/20 overflow-hidden">BI</div>
                 <h1 class="font-extrabold text-lg tracking-tight text-white">BUKU INDUK DIGITAL</h1>
                 <p class="text-xs text-indigo-200">SDN Gedongboyountung - Kec. Turi, Kab. Lamongan</p>
             </div>
@@ -1255,6 +1281,7 @@
             nipKepsek: '19681231 199003 2 001',
             activeTp: '2025/2026',
             customTpList: [],
+            logoSekolah: '',
             logoKiri: '',
             logoKanan: ''
         };
@@ -1498,6 +1525,7 @@
                 if (data.bukuIndukRecords && typeof data.bukuIndukRecords === 'object') bukuIndukRecords = data.bukuIndukRecords;
                 if (Array.isArray(data.auditLogs)) auditLogs = data.auditLogs;
                 saveToLocalBackup();
+                applySchoolLogoToUI();
                 if (!isLoginGateVisible()) {
                     scheduleRefreshAllViews();
                 }
@@ -1789,6 +1817,7 @@
 
         function refreshAllViews() {
             populateAcademicYearDropdown();
+            applySchoolLogoToUI();
             setElText('dashSchoolName', schoolIdentity.nama || 'SDN GEDONGBOYOUNTUNG');
             setElText('dashActiveTpBadge', schoolIdentity.activeTp || '2025/2026');
 
@@ -2482,10 +2511,13 @@
 
             return `
                 <div class="text-[11px] text-slate-900 space-y-4">
-                    <div class="text-center border-b-2 border-slate-900 pb-3">
-                        <h2 class="font-extrabold text-sm uppercase tracking-wide">BUKU INDUK PESERTA DIDIK</h2>
-                        <p class="text-[10px] font-semibold">KURIKULUM MERDEKA • SEKOLAH DASAR (T.P. ${escapeHtml(schoolIdentity.activeTp)})</p>
-                        <h3 class="font-extrabold text-base uppercase mt-0.5">${escapeHtml(schoolIdentity.nama)}</h3>
+                    <div class="relative flex items-center justify-center border-b-2 border-slate-900 pb-3">
+                        ${schoolIdentity.logoSekolah ? `<img src="${escapeHtml(schoolIdentity.logoSekolah)}" alt="Logo Sekolah" onerror="this.style.display='none'" class="w-14 h-14 object-contain absolute left-1 top-1/2 -translate-y-1/2">` : ''}
+                        <div class="text-center ${schoolIdentity.logoSekolah ? 'px-16' : ''}">
+                            <h2 class="font-extrabold text-sm uppercase tracking-wide">BUKU INDUK PESERTA DIDIK</h2>
+                            <p class="text-[10px] font-semibold">KURIKULUM MERDEKA • SEKOLAH DASAR (T.P. ${escapeHtml(schoolIdentity.activeTp)})</p>
+                            <h3 class="font-extrabold text-base uppercase mt-0.5">${escapeHtml(schoolIdentity.nama)}</h3>
+                        </div>
                     </div>
 
                     <div>
@@ -2815,7 +2847,8 @@
         function renderMutasiTable() {
             const tbody = document.getElementById('mutasiTableBody');
             if (!tbody) return;
-            tbody.innerHTML = studentsData.map(s => `
+            const sortedStudents = [...studentsData].sort(compareStudentsByNis);
+            tbody.innerHTML = sortedStudents.map(s => `
                 <tr class="hover:bg-slate-50">
                     <td class="p-3 font-mono text-[11px]">${escapeHtml(s.nis)} / ${escapeHtml(s.nisn)}</td>
                     <td class="p-3 font-bold">${escapeHtml(s.nama)}</td>
@@ -3577,6 +3610,53 @@
         // ==========================================
         // PENGATURAN SEKOLAH, AUDIT & HAPUS
         // ==========================================
+        function applySchoolLogoToUI() {
+            const url = String(schoolIdentity.logoSekolah || '').trim();
+            const targets = [
+                { id: 'sidebarSchoolLogoBox', fallback: 'BI', imgClass: 'w-full h-full object-contain bg-white p-1' },
+                { id: 'mobileSchoolLogoBox', fallback: 'BI', imgClass: 'w-full h-full object-contain bg-white p-0.5' },
+                { id: 'gateSchoolLogoBox', fallback: 'BI', imgClass: 'w-full h-full object-contain bg-white p-1.5' }
+            ];
+            targets.forEach(t => {
+                const el = document.getElementById(t.id);
+                if (!el) return;
+                if (url) {
+                    el.innerHTML = `<img src="${escapeHtml(url)}" alt="Logo Sekolah" class="${t.imgClass}" onerror="this.parentElement.innerText='${t.fallback}'">`;
+                } else {
+                    el.innerText = t.fallback;
+                }
+            });
+        }
+
+        function previewSchoolLogoUrl(rawUrl) {
+            const url = String(rawUrl || '').trim();
+            const img = document.getElementById('setSchLogoPreviewImg');
+            const fb = document.getElementById('setSchLogoPreviewFallback');
+            if (!img || !fb) return;
+
+            if (!url) {
+                img.src = '';
+                img.classList.add('hidden');
+                fb.classList.remove('hidden');
+                return;
+            }
+
+            img.onload = () => {
+                img.classList.remove('hidden');
+                fb.classList.add('hidden');
+            };
+            img.onerror = () => {
+                img.classList.add('hidden');
+                fb.classList.remove('hidden');
+            };
+            img.src = url;
+        }
+
+        function clearSchoolLogoUrl() {
+            setElValue('setSchLogoUrl', '');
+            previewSchoolLogoUrl('');
+        }
+
         function loadSchoolSettingsForm() {
             setElValue('setSchNama', schoolIdentity.nama);
             setElValue('setSchNpsn', schoolIdentity.npsn);
@@ -3588,6 +3668,8 @@
             setElValue('setSchProv', schoolIdentity.provinsi);
             setElValue('setSchKepsek', schoolIdentity.kepsek);
             setElValue('setSchNipKepsek', schoolIdentity.nipKepsek);
+            setElValue('setSchLogoUrl', schoolIdentity.logoSekolah || '');
+            previewSchoolLogoUrl(schoolIdentity.logoSekolah || '');
         }
 
         async function saveGlobalSchoolSettings() {
@@ -3601,9 +3683,11 @@
             schoolIdentity.provinsi = document.getElementById('setSchProv')?.value.trim() || '';
             schoolIdentity.kepsek = document.getElementById('setSchKepsek')?.value.trim() || '';
             schoolIdentity.nipKepsek = document.getElementById('setSchNipKepsek')?.value.trim() || '';
-            await saveToStorage('Simpan pengaturan identitas sekolah');
+            schoolIdentity.logoSekolah = document.getElementById('setSchLogoUrl')?.value.trim() || '';
+            applySchoolLogoToUI();
+            await saveToStorage('Simpan pengaturan identitas & logo sekolah');
             refreshAllViews();
-            showNotification('Identitas sekolah berhasil disimpan!', 'success');
+            showNotification('Identitas & logo sekolah berhasil disimpan!', 'success');
         }
 
         function openAuditLogModal() {
@@ -3661,6 +3745,7 @@
             downloadTemplateSiswa, downloadTemplateNilai, downloadTemplateGuru,
             handleImportSiswa, handleImportNilai, handleImportGuru,
             cancelImportPreview, confirmCommitImport, exportFullBukuIndukExcel, saveGlobalSchoolSettings, handleGlobalSearch,
+            previewSchoolLogoUrl, clearSchoolLogoUrl,
             handleChangeAcademicYear, openAddAcademicYearModal, closeAddAcademicYearModal, saveNewAcademicYear,
             openAuditLogModal, closeAuditLogModal, openPrintScanGuideModal, closePrintScanGuideModal,
             openCameraScanModal, closeCameraScanModal, startCameraStream, switchCameraFacingMode, captureAndAnalyzeCameraImage,
