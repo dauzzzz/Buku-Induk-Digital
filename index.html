@@ -4,6 +4,124 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buku Induk Digital - SDN Gedongboyountung</title>
+    <!-- PWA & Chrome Android Installability Meta Tags -->
+    <meta name="theme-color" content="#312e81">
+    <meta name="description" content="Sistem Informasi Buku Induk Peserta Didik Kurikulum Merdeka SDN Gedongboyountung">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Buku Induk">
+    <link id="pwaFavicon" rel="icon" type="image/png" href="">
+    <link id="pwaAppleIcon" rel="apple-touch-icon" href="">
+    <link id="pwaManifestLink" rel="manifest" href="">
+    <script>
+        // Inisialisasi awal Manifest PWA, Ikon PNG (192x192 & 512x512), dan tangkap event beforeinstallprompt sejak dini agar Chrome Android mengenali aplikasi bisa diinstal
+        (function initPwaEarly() {
+            window.__deferredPwaPrompt = null;
+
+            function createPwaIconPng(size) {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = size;
+                    c.height = size;
+                    const ctx = c.getContext('2d');
+                    if (!ctx) return '';
+                    // Latar gradien biru-indigo khas aplikasi
+                    const grad = ctx.createLinearGradient(0, 0, size, size);
+                    grad.addColorStop(0, '#312e81');
+                    grad.addColorStop(1, '#1d4ed8');
+                    const r = size * 0.22;
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(r, 0);
+                    ctx.lineTo(size - r, 0);
+                    ctx.quadraticCurveTo(size, 0, size, r);
+                    ctx.lineTo(size, size - r);
+                    ctx.quadraticCurveTo(size, size, size - r, size);
+                    ctx.lineTo(r, size);
+                    ctx.quadraticCurveTo(0, size, 0, size - r);
+                    ctx.lineTo(0, r);
+                    ctx.quadraticCurveTo(0, 0, r, 0);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Aksen pita emas bawah
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(size * 0.18, size * 0.76, size * 0.64, size * 0.06);
+
+                    // Teks inisial BI tajam
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '800 ' + Math.round(size * 0.44) + 'px Inter, system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('BI', size / 2, size * 0.46);
+                    return c.toDataURL('image/png');
+                } catch (e) {
+                    return '';
+                }
+            }
+
+            try {
+                const icon192 = createPwaIconPng(192);
+                const icon512 = createPwaIconPng(512);
+                const fav = document.getElementById('pwaFavicon');
+                const appleIcon = document.getElementById('pwaAppleIcon');
+                if (fav && icon192) fav.href = icon192;
+                if (appleIcon && icon192) appleIcon.href = icon192;
+
+                const baseUrl = window.location.origin && window.location.origin !== 'null'
+                    ? (window.location.origin + window.location.pathname)
+                    : './';
+                const scopeUrl = window.location.origin && window.location.origin !== 'null'
+                    ? (window.location.origin + '/')
+                    : './';
+
+                const manifestObj = {
+                    id: baseUrl,
+                    name: 'Buku Induk Digital - SDN Gedongboyountung',
+                    short_name: 'Buku Induk',
+                    description: 'Sistem Informasi Buku Induk Peserta Didik Kurikulum Merdeka SDN Gedongboyountung',
+                    start_url: baseUrl,
+                    scope: scopeUrl,
+                    display: 'standalone',
+                    display_override: ['standalone', 'minimal-ui'],
+                    orientation: 'any',
+                    background_color: '#0f172a',
+                    theme_color: '#312e81',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+
+                const manifestLink = document.getElementById('pwaManifestLink');
+                if (manifestLink && icon192 && icon512) {
+                    const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                    manifestLink.href = URL.createObjectURL(blob);
+                }
+            } catch (err) {
+                console.warn('PWA manifest init warning:', err);
+            }
+
+            window.addEventListener('beforeinstallprompt', function (e) {
+                e.preventDefault();
+                window.__deferredPwaPrompt = e;
+                if (typeof window.updatePwaInstallButtonsUI === 'function') {
+                    window.updatePwaInstallButtonsUI();
+                }
+            });
+
+            window.addEventListener('appinstalled', function () {
+                window.__deferredPwaPrompt = null;
+                if (typeof window.updatePwaInstallButtonsUI === 'function') {
+                    window.updatePwaInstallButtonsUI();
+                }
+                if (typeof window.showPwaInstalledToast === 'function') {
+                    window.showPwaInstalledToast();
+                }
+            });
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -121,6 +239,11 @@
                     <i id="cloudSyncIcon" class="fa-solid fa-circle-check text-emerald-600"></i>
                     <span id="cloudSyncText" class="hidden sm:inline">Tersinkron</span>
                 </div>
+
+                <button type="button" id="btnInstallPwaHeader" onclick="triggerPwaInstall()" title="Instal Aplikasi ke HP Android / Perangkat" class="bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-600 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center space-x-1.5 cursor-pointer transition shadow-2xs">
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+                    <span class="hidden sm:inline">Instal App</span>
+                </button>
 
                 <button type="button" onclick="openLoginModal()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center space-x-1.5 cursor-pointer transition">
                     <i class="fa-solid fa-right-to-bracket"></i>
@@ -1198,6 +1321,30 @@
                     <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer">Simpan & Aktifkan</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL PANDUAN INSTAL DI CHROME ANDROID -->
+    <div id="pwaInstallGuideModal" class="no-print hidden fixed inset-0 bg-slate-950/75 z-[110] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl text-xs">
+            <div class="bg-emerald-700 text-white p-4 flex items-center justify-between">
+                <h3 class="font-extrabold text-sm"><i class="fa-brands fa-android mr-1.5"></i>Instal Aplikasi di Chrome Android</h3>
+                <button type="button" onclick="closePwaInstallGuideModal()" class="text-white text-lg cursor-pointer">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-slate-700 leading-relaxed">
+                <p>Agar <b>Buku Induk Digital</b> tampil seperti aplikasi Android layar penuh di HP Anda, ikuti langkah berikut di <b>Google Chrome Android</b>:</p>
+                <ol class="list-decimal pl-5 space-y-2 font-medium">
+                    <li>Pastikan link aplikasi dibuka langsung di browser <b>Google Chrome</b> (bukan di dalam preview WhatsApp/aplikasi lain).</li>
+                    <li>Ketuk ikon <b>titik tiga (⋮)</b> di pojok kanan atas Chrome.</li>
+                    <li>Pilih menu <b>"Instal aplikasi"</b> atau <b>"Tambahkan ke layar utama"</b> → lalu ketuk <b>Instal</b>.</li>
+                </ol>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-[11px] text-emerald-900">
+                    <i class="fa-solid fa-circle-info mr-1 text-emerald-600"></i>Ikon <b>BI (Buku Induk)</b> akan langsung muncul di layar utama HP Android Anda.
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 border-t text-right">
+                <button type="button" onclick="closePwaInstallGuideModal()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">Mengerti</button>
+            </div>
         </div>
     </div>
 
@@ -4405,6 +4552,50 @@
             document.getElementById('confirmDeleteModal')?.classList.add('hidden');
         }
 
+        // ==========================================
+        // PWA INSTALLER (CHROME ANDROID & DESKTOP)
+        // ==========================================
+        function isRunningStandalonePwa() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function updatePwaInstallButtonsUI() {
+            const installed = isRunningStandalonePwa();
+            const btnHeader = document.getElementById('btnInstallPwaHeader');
+            if (btnHeader) btnHeader.classList.toggle('hidden', installed);
+        }
+
+        function showPwaInstalledToast() {
+            showNotification('Aplikasi Buku Induk Digital berhasil diinstal ke layar utama!', 'success');
+        }
+
+        function closePwaInstallGuideModal() {
+            document.getElementById('pwaInstallGuideModal')?.classList.add('hidden');
+        }
+
+        async function triggerPwaInstall() {
+            if (isRunningStandalonePwa()) {
+                showNotification('Aplikasi sudah berjalan dalam mode terinstal.', 'info');
+                return;
+            }
+            const promptEvent = window.__deferredPwaPrompt;
+            if (promptEvent) {
+                try {
+                    promptEvent.prompt();
+                    const choice = await promptEvent.userChoice;
+                    if (choice && choice.outcome === 'accepted') {
+                        window.__deferredPwaPrompt = null;
+                        updatePwaInstallButtonsUI();
+                    }
+                } catch (err) {
+                    console.warn('PWA prompt error:', err);
+                    document.getElementById('pwaInstallGuideModal')?.classList.remove('hidden');
+                }
+            } else {
+                document.getElementById('pwaInstallGuideModal')?.classList.remove('hidden');
+            }
+        }
+
         function executeConfirmedDelete() {
             if (!pendingDeleteTarget) return;
             const { type, id } = pendingDeleteTarget;
@@ -4467,10 +4658,12 @@
             executeFirebaseLogin, executeGateLogin, toggleGatePasswordVisibility,
             openLogoutConfirmModal, closeLogoutConfirmModal, executeLogout,
             retryLoadFirebaseData, useOfflineBackupAndCloseLoading,
-            handleSmartImportERapor, closeERaporModal, confirmCommitERaporImport
+            handleSmartImportERapor, closeERaporModal, confirmCommitERaporImport,
+            updatePwaInstallButtonsUI, showPwaInstalledToast, triggerPwaInstall, closePwaInstallGuideModal
         });
 
         applySchoolLogoToUI();
+        updatePwaInstallButtonsUI();
         initFirebaseAndAutoSync();
     </script>
 </body>
