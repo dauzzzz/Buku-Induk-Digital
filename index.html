@@ -1804,8 +1804,63 @@
             );
         }
 
+        function findWaliKelasGuruByKelas(kelasRaw) {
+            const targetKelas = normalizeKelasToRoman(kelasRaw);
+            const romanToken = targetKelas.replace(/^Kelas\s+/i, '').trim();
+            const arabicMap = { I: '1', II: '2', III: '3', IV: '4', V: '5', VI: '6' };
+            const arabicToken = arabicMap[romanToken] || romanToken;
+            const jabatanRegex = new RegExp(`kelas\\s*(${romanToken}|${arabicToken})(?![IVX0-9])`, 'i');
+
+            // 1. Prioritas utama: kolom Wali Kelas cocok DAN Jabatan juga menyebut kelas yang sama
+            const exactBoth = guruData.find(g => {
+                const wk = String(g.waliKelas || '').trim();
+                return wk && wk !== '-' && normalizeKelasToRoman(wk) === targetKelas && jabatanRegex.test(String(g.jabatan || ''));
+            });
+            if (exactBoth) return exactBoth;
+
+            // 2. Prioritas kedua: kolom Wali Kelas cocok dengan kelas siswa
+            const byWaliKelas = guruData.find(g => {
+                const wk = String(g.waliKelas || '').trim();
+                return wk && wk !== '-' && normalizeKelasToRoman(wk) === targetKelas;
+            });
+            if (byWaliKelas) return byWaliKelas;
+
+            // 3. Prioritas ketiga: cocokkan dari teks Jabatan (mis. "Guru Kelas IV")
+            const byJabatan = guruData.find(g => jabatanRegex.test(String(g.jabatan || '')));
+            if (byJabatan) return byJabatan;
+
+            return null;
+        }
+
+        function getWaliKelasForStudent(student) {
+            if (!student) return { nama: '-', nip: '-' };
+            const rec = ensureStudentRecord(student.id);
+            // Hormati jika operator pernah menyimpan pilihan Wali Kelas secara manual di Bagian H
+            if (rec.sign?.waliCustom && rec.sign?.waliNama) {
+                const matchedManual = guruData.find(g => g.nama === rec.sign.waliNama);
+                return {
+                    nama: rec.sign.waliNama,
+                    nip: rec.sign.waliNip || matchedManual?.nip || '-'
+                };
+            }
+            // Otomatis cocokkan dengan Data Guru & Pegawai sesuai kelas siswa
+            const waliGuru = findWaliKelasGuruByKelas(student.kelas);
+            if (waliGuru) {
+                return {
+                    nama: waliGuru.nama || '-',
+                    nip: waliGuru.nip || '-'
+                };
+            }
+            return {
+                nama: rec.sign?.waliNama || '-',
+                nip: rec.sign?.waliNip || '-'
+            };
+        }
+
         function ensureStudentRecord(studentId) {
             if (!bukuIndukRecords[studentId]) {
+                const st = studentsData.find(x => String(x.id) === String(studentId));
+                const waliGuru = st ? findWaliKelasGuruByKelas(st.kelas) : null;
                 bukuIndukRecords[studentId] = {
                     habits: DEFAULT_HABITS_MASTER.map(h => ({ ...h, catatan: 'Baik dan konsisten', tindakLanjut: 'Pertahankan', periode: schoolIdentity.activeTp || '2025/2026' })),
                     profiles: DEFAULT_PROFILES_MASTER.map(p => ({ ...p, catatan: 'Berkembang Sesuai Harapan', bukti: 'Portofolio & proyek kelas', tindakLanjut: 'Penguatan berkelanjutan', periode: schoolIdentity.activeTp || '2025/2026' })),
@@ -1818,8 +1873,9 @@
                         tanggal: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
                         kepsekNama: schoolIdentity.kepsek,
                         kepsekNip: schoolIdentity.nipKepsek,
-                        waliNama: guruData[1]?.nama || 'Wali Kelas',
-                        waliNip: guruData[1]?.nip || '-'
+                        waliNama: waliGuru?.nama || '-',
+                        waliNip: waliGuru?.nip || '-',
+                        waliCustom: false
                     },
                     eraporKhas: {}
                 };
@@ -3193,16 +3249,18 @@
         }
 
         function populateBiSectionH() {
+            const s = studentsData.find(x => String(x.id) === String(activeStudentId));
             const rec = ensureStudentRecord(activeStudentId);
+            const wali = s ? getWaliKelasForStudent(s) : { nama: rec.sign.waliNama || '', nip: rec.sign.waliNip || '' };
             setElValue('biSignTempat', rec.sign.tempat || 'Lamongan');
             setElValue('biSignTanggal', rec.sign.tanggal || '');
             setElValue('biSignKepsekNama', rec.sign.kepsekNama || schoolIdentity.kepsek);
             setElValue('biSignKepsekNip', rec.sign.kepsekNip || schoolIdentity.nipKepsek);
             const selWali = document.getElementById('biSignWaliSelect');
             if (selWali) {
-                selWali.innerHTML = guruData.map(g => `<option value="${escapeHtml(g.nama)}" ${g.nama === rec.sign.waliNama ? 'selected' : ''}>${escapeHtml(g.nama)}</option>`).join('');
+                selWali.innerHTML = guruData.map(g => `<option value="${escapeHtml(g.nama)}" ${g.nama === wali.nama ? 'selected' : ''}>${escapeHtml(g.nama)}${g.waliKelas && g.waliKelas !== '-' ? ' (' + escapeHtml(g.waliKelas) + ')' : ''}</option>`).join('');
             }
-            setElValue('biSignWaliNip', rec.sign.waliNip || '');
+            setElValue('biSignWaliNip', wali.nip || '-');
         }
 
         function autoFillWaliNip(nama) {
@@ -3211,13 +3269,17 @@
         }
 
         function saveSectionHSign() {
+            const s = studentsData.find(x => String(x.id) === String(activeStudentId));
             const rec = ensureStudentRecord(activeStudentId);
+            const selectedWaliNama = document.getElementById('biSignWaliSelect')?.value || '';
+            const autoWali = s ? findWaliKelasGuruByKelas(s.kelas) : null;
             rec.sign.tempat = document.getElementById('biSignTempat')?.value?.trim() || 'Lamongan';
             rec.sign.tanggal = document.getElementById('biSignTanggal')?.value?.trim() || '';
             rec.sign.kepsekNama = document.getElementById('biSignKepsekNama')?.value?.trim() || schoolIdentity.kepsek;
             rec.sign.kepsekNip = document.getElementById('biSignKepsekNip')?.value?.trim() || schoolIdentity.nipKepsek;
-            rec.sign.waliNama = document.getElementById('biSignWaliSelect')?.value || '';
+            rec.sign.waliNama = selectedWaliNama;
             rec.sign.waliNip = document.getElementById('biSignWaliNip')?.value?.trim() || '-';
+            rec.sign.waliCustom = Boolean(selectedWaliNama && (!autoWali || autoWali.nama !== selectedWaliNama));
             saveToStorage('Simpan Bagian H (Pengesahan)');
             showNotification('Bagian H (Pengesahan) berhasil disimpan!');
         }
@@ -3242,6 +3304,7 @@
 
         function buildSingleBukuIndukHtml(s) {
             const rec = ensureStudentRecord(s.id);
+            const wali = getWaliKelasForStudent(s);
             const { includeD, includeE } = getPrintIncludeOptions();
             const logoHtml = schoolIdentity.logoSekolah
                 ? `<img src="${escapeHtml(schoolIdentity.logoSekolah)}" alt="Logo" class="w-14 h-14 object-contain" onerror="this.style.display='none'">`
@@ -3415,10 +3478,10 @@
                     </div>
                     <div>
                         <p>${escapeHtml(rec.sign?.tempat || 'Lamongan')}, ${escapeHtml(rec.sign?.tanggal || '')}</p>
-                        <p class="font-bold">Wali Kelas</p>
+                        <p class="font-bold">Wali Kelas ${escapeHtml(normalizeKelasToRoman(s.kelas).replace(/^Kelas\s+/i, ''))}</p>
                         <div class="h-14"></div>
-                        <p class="font-extrabold underline">${escapeHtml(rec.sign?.waliNama || '-')}</p>
-                        <p>NIP. ${escapeHtml(rec.sign?.waliNip || '-')}</p>
+                        <p class="font-extrabold underline">${escapeHtml(wali.nama || '-')}</p>
+                        <p>NIP. ${escapeHtml(wali.nip || '-')}</p>
                     </div>
                 </div>
             </div>`;
